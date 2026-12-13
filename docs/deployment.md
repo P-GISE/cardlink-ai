@@ -5,9 +5,15 @@
 하나의 비루트 Node 컨테이너가 빌드된 SPA와 `/api`를 함께 제공한다. 운영 브라우저 API 기본 경로는 `/api`이며 개발 프록시가 필요 없다.
 SPA `/auth/callback` 경로를 Express가 제공한다. CSP는 설정된 Supabase origin에만 추가 연결을 허용한다.
 
-## 승인 전 차단 조건
+## 현재 자동 배포 점검
 
-- 실제 Supabase 프로젝트, HTTPS origin/DNS, reverse proxy 및 미사용 loopback 포트는 아직 선정/연결하지 않았다.
+`main`에 푸시하면 `Build and deployment checks`가 검증한 이미지를 `Cardlink verified event deploy`가 배포한다. [이벤트 실행 40825515358](https://github.com/P-GISE/cardlink-ai/actions/runs/40825515358)은 커밋 `59e0b92`를 반영했다. 2026-12-13에 운영 영수증의 CI 실행 `40825309680`과 실행 이미지 `644c7f6e16ea`를 대조했다. 기존 폴링 타이머는 비활성 상태다.
+
+서버 디스크 여유 5 GiB와 가용 메모리 512 MiB 이상을 확인한다. 배포 후에는 로컬 `/api/health`, 공개 SPA, 운영 영수증의 커밋과 컨테이너 이미지를 대조한다. API 상태만으로 OAuth 로그인이나 메일 전송 성공을 판단할 수 없다. 앱 롤백 시 이전 이미지를 사용하며 Supabase 데이터와 인증 정책은 별도로 관리한다.
+
+## 새 환경의 배포 전 확인 사항
+
+- 새 환경에서는 Supabase 프로젝트, HTTPS origin/DNS, reverse proxy와 미사용 loopback 포트를 먼저 확인한다.
 - `SUPABASE_URL`, 공개 `SUPABASE_ANON_KEY`, 서버 전용 `SUPABASE_SERVICE_ROLE_KEY`, `CORS_ORIGIN`, `APP_PORT`, `IMAGE_TAG`를 `.env.production`에 입력해야 한다. 예제의 빈 값은 실행에 실패한다.
 - 공개 anon/publishable 키만 빌드 인자로 사용한다. service-role/secret 키를 anon 키 칸이나 `VITE_*`에 입력하면 안 된다. 브라우저에는 공개 URL/anon 키가 포함되므로 RLS 정책 검토가 필수다.
 - 승인 후 Supabase Auth Site URL을 최종 HTTPS origin으로, 허용 redirect URL을 `<origin>/auth/callback`로 설정하고 쿼리 `next` 처리 및 제공자 로그인을 확인한다. 현재 OAuth는 실제 계정으로 검증하지 않았다.
@@ -55,6 +61,6 @@ URL 설정에서 이 callback을 허용해야 한다.
 
 프로젝트 전용 제한키·secret3개와 고정 진입점을 설치했다. 임의 명령은 exit64로 거절된다. 최초 보호 tree의 정확 네 파일 변경을 검토하고 `0074ca9dae6b818dc6ce7ba0211b9465f12bd629` / CI40822120638 / image44047a0f…를 승격했다. 첫 잠금 경합은 앱 변경 전에 차단됐고, 같은 inode를 최대60초 기다리는 검토된 별도 승격본으로 처리했다. 독립 후속22항목과 수동 recovery40824688891이 성공한 뒤 `five-sites-deploy@cardlink.timer`를 disabled/inactive로 전환했다. 처음 후속 관측의 다른 컨테이너 전체 해시 차이는 기록했으며, 추가 앱 변경 없이 다음 관측에서 원래 해시와 일치했다. 정확한 원인은 미확정이다.
 
-이후 배포는 main의 성공 CI 완료 이벤트를 사용한다. 이 문서 변경의 실제 신규 자동배포 결과는 별도 운영 증거로 확인하며 앞선 수동 recovery와 구분한다. 기존 보안·runtime gate 및 앱·DB·SMTP·Supabase 정책은 유지한다. 운영 브랜치가 바뀌면 고정 receiver·서버 설정을 함께 검토해야 한다.
+이후 배포는 main의 성공 CI 완료 이벤트를 사용한다. 새 배포는 해당 SHA의 자동 실행 기록과 운영 영수증으로 확인한다. 기존 보안·runtime gate 및 앱·DB·SMTP·Supabase 정책은 유지한다. 운영 브랜치가 바뀌면 고정 receiver·서버 설정을 함께 검토해야 한다.
 
 이벤트 연결에 문제가 생기면 기존 timer를 다시 켜는 방안과 해당 프로젝트의 제한키·secret만 회수하는 방안을 구분한다. 앱 문제는 이전 앱 이미지로 복구하고, DB·Supabase 정책은 앱 롤백에 포함하지 않는다. 보호 경로 변경은 일반 이벤트가 자동 승인하지 않는다.
